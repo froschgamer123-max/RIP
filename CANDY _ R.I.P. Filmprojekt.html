@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CANDY — Handgemachte Süßwaren</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            candy: {
+              bg: '#080808',
+              surface: '#0e0e0e',
+              card: '#141414',
+              border: '#222222',
+              accent: '#9e1b24',
+              accentBright: '#cc1f2b',
+            },
+            rip: {
+              bg: '#050505',
+              surface: '#090606',
+              card: '#0f0a0b',
+              border: '#2d1114',
+              accent: '#b3121e',
+              bright: '#dc1e2c',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Basis & Scrollbar */
+    * { box-sizing: border-box; }
+    html, body {
+      background-color: #080808;
+      color: #e5e5e5;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0a0a0a; }
+    ::-webkit-scrollbar-thumb { background: #262626; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #9e1b24; }
+
+    /* Subtile Filmkörnung für authentische Handyfoto-Optik */
+    .grain-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* R.I.P. Modus spezifische Styles */
+    body.rip-mode {
+      background-color: #050505;
+      color: #e2d4d5;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    body.rip-mode .scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 41;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.22) 0px,
+        rgba(0, 0, 0, 0.22) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      opacity: 0.45;
+    }
+
+    /* Glitch Transition beim Wechsel */
+    @keyframes glitchFlash {
+      0% { opacity: 1; filter: none; transform: translate(0); }
+      15% { opacity: 0.4; filter: hue-rotate(-30deg) contrast(2.2); transform: translate(-4px, 2px); }
+      30% { opacity: 0.9; filter: saturate(2.5) contrast(1.8); transform: translate(4px, -2px); }
+      50% { opacity: 0.2; filter: brightness(0.4) sepia(1) hue-rotate(-50deg); transform: translate(-2px, -3px); }
+      70% { opacity: 0.85; filter: contrast(1.5); transform: translate(2px, 1px); }
+      100% { opacity: 1; filter: none; transform: translate(0); }
+    }
+
+    .glitch-active {
+      animation: glitchFlash 0.55s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+    }
+
+    /* Karten-Hover */
+    .product-card {
+      transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+    .product-card:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Modal Fade */
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.97) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-animate {
+      animation: modalIn 0.2s ease-out forwards;
+    }
+
+    /* Canvas Bilder scharf & passend */
+    .photo-frame {
+      position: relative;
+      overflow: hidden;
+      background: #111;
+    }
+    .photo-frame canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-[#9e1b24] selection:text-white">
+
+  <!-- Körnungs- & Scanline-Overlays -->
+  <div class="grain-overlay" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <!-- Haupt-Container (wird bei Modus-Wechsel geglitcht) -->
+  <div id="app-shell" class="flex-1 flex flex-col">
+
+    <!-- ==================== HEADER: CANDY ==================== -->
+    <header id="candy-header" class="sticky top-0 z-30 bg-[#080808]/92 backdrop-blur-md border-b border-[#1c1c1c]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+        <div class="flex flex-col">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-[#9e1b24] inline-block"></span>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-[0.22em] text-white uppercase">CANDY</h1>
+          </div>
+          <p class="text-[11px] sm:text-xs text-neutral-400 tracking-wide mt-0.5">
+            Handgemachte Süßwaren – Direktverkauf (Filmrequisiten-Projekt)
+          </p>
+        </div>
+
+        <!-- Demo-Warenkorb Button -->
+        <button id="cart-btn" type="button" class="flex items-center gap-2.5 px-3.5 py-2 rounded-md bg-[#141414] border border-[#262626] hover:border-[#9e1b24] text-neutral-200 text-xs sm:text-sm transition-colors">
+          <svg class="w-4 h-4 text-[#cc1f2b]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+          </svg>
+          <span class="hidden sm:inline">Tüte</span>
+          <span id="cart-count" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded bg-[#9e1b24] text-white text-[11px] font-semibold">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== HEADER: R.I.P. ==================== -->
+    <header id="rip-header" class="hidden sticky top-0 z-30 bg-[#050505]/95 backdrop-blur-md border-b border-[#3a1216]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="inline-block w-2.5 h-2.5 bg-[#dc1e2c] animate-pulse"></span>
+            <h1 class="text-lg sm:text-xl font-bold tracking-[0.18em] text-[#e8d8d9] uppercase">
+              R.I.P. <span class="text-[#b3121e]">//</span> ARCHIV 404
+            </h1>
+          </div>
+          <p class="text-[11px] sm:text-xs text-[#a87579] mt-1">
+            Fiktives Filmprojekt – Alle Einträge sind frei erfundene Requisiten. Keine Bestellfunktion.
+          </p>
+        </div>
+
+        <button id="back-to-candy-btn" type="button" class="self-start sm:self-auto flex items-center gap-2 px-3.5 py-2 rounded border border-[#4a181d] bg-[#120809] hover:bg-[#1f0b0d] hover:border-[#b3121e] text-[#e0c5c7] text-xs uppercase tracking-wider transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          Zurück zu CANDY
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== MAIN: CANDY BEREICH ==================== -->
+    <main id="candy-section" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <!-- Intro & Filter -->
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 pb-6 border-b border-[#1a1a1a]">
+        <div class="max-w-xl">
+          <p class="text-xs uppercase tracking-[0.2em] text-[#cc1f2b] font-medium mb-2">Auslage • Charge 2026</p>
+          <h2 class="text-2xl sm:text-3xl font-semibold text-white tracking-tight">Unverpackt. Handgefertigt. Dunkel fotografiert.</h2>
+          <p class="text-sm text-neutral-400 mt-2 leading-relaxed">
+            24 klassische Süßwaren aus kleiner Manufaktur. Alle Abbildungen zeigen die Stücke ohne Umverpackung auf dunkler Arbeitsplatte. Klicken Sie auf ein Produkt für Details.
+          </p>
+        </div>
+        <div class="text-xs text-neutral-500">
+          Anzeige: <span id="candy-visible-count" class="text-neutral-300 font-medium">24</span> / 24 Artikel
+        </div>
+      </div>
+
+      <!-- Kategorie-Filter -->
+      <nav id="candy-filters" aria-label="Produktkategorien" class="flex flex-wrap gap-2 mb-8">
+        <!-- Buttons werden per JS befüllt -->
+      </nav>
+
+      <!-- Produktgrid (24 Produkte) -->
+      <div id="candy-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <!-- Karten werden per JS gerendert -->
+      </div>
+    </main>
+
+    <!-- ==================== MAIN: R.I.P. BEREICH ==================== -->
+    <main id="rip-section" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <div class="border border-[#331115] bg-[#0b0607] p-4 sm:p-5 rounded mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <p class="text-[11px] uppercase tracking-[0.2em] text-[#dc1e2c]">// KLASSIFIZIERUNG: FILMREQUISITEN-INVENTAR</p>
+          <p class="text-xs sm:text-sm text-[#c7a7aa] mt-1">
+            Dokumentation von 12 fiktiven Substanzen für die Dreharbeiten zu „CANDY / R.I.P.“. Ausschließlich kulinarisch unbedenkliche Attrappen (Zuckerglas, Speisefarbe, Kreide, Gelatine).
+          </p>
+        </div>
+        <div class="text-xs text-[#9c5a60] whitespace-nowrap border border-[#2d1114] px-3 py-1.5 bg-[#080405]">
+          EINTRAEGE: <span class="text-[#dc1e2c] font-bold">12</span>
+        </div>
+      </div>
+
+      <!-- Requisiten Grid (12 Substanzen) -->
+      <div id="rip-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <!-- Karten werden per JS gerendert -->
+      </div>
+    </main>
+
+    <!-- ==================== FOOTER ==================== -->
+    <footer id="site-footer" class="mt-auto border-t border-[#181818] bg-[#0a0a0a]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+        <div class="text-center sm:text-left">
+          <p class="text-xs text-neutral-400">
+            © 2026 <span class="text-neutral-200 font-medium">CANDY / R.I.P.</span> — Fiktives Filmprojekt.
+          </p>
+          <p class="text-[11px] text-neutral-600 mt-1">
+            Alle Produkte, Preise und Requisiten dienen ausschließlich der künstlerischen Darstellung. Keine echte Kaufabwicklung.
+          </p>
+        </div>
+
+        <!-- Unauffälliges Passwortfeld -->
+        <form id="secret-form" class="flex flex-col items-center sm:items-end gap-1.5" autocomplete="off">
+          <div class="flex items-center gap-1.5">
+            <input
+              id="secret-input"
+              type="password"
+              placeholder="Zugangscode..."
+              aria-label="Zugangscode"
+              class="w-36 sm:w-40 px-2.5 py-1.5 text-xs bg-[#111111] border border-[#242424] focus:border-[#9e1b24] focus:outline-none rounded text-neutral-200 placeholder-neutral-600 transition-colors"
+            />
+            <button
+              type="submit"
+              aria-label="Bestätigen"
+              class="px-2.5 py-1.5 text-xs bg-[#161616] hover:bg-[#9e1b24] border border-[#262626] hover:border-[#9e1b24] text-neutral-300 hover:text-white rounded transition-colors"
+            >→</button>
+          </div>
+          <span id="secret-error" class="text-[11px] text-[#cc1f2b] h-3.5 leading-none opacity-0 transition-opacity">Kein Eintrag</span>
+        </form>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== MODAL: PRODUKT / REQUISITE ==================== -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <!-- Backdrop -->
+    <div id="modal-backdrop" class="absolute inset-0 bg-black/82 backdrop-blur-sm"></div>
+
+    <!-- Modal Box -->
+    <div id="modal-box" class="modal-animate relative w-full max-w-2xl bg-[#111111] border border-[#262626] rounded-lg overflow-hidden shadow-2xl flex flex-col sm:flex-row max-h-[90vh]">
+      <!-- Schließen Button -->
+      <button id="modal-close" type="button" aria-label="Schließen" class="absolute top-3 right-3 z-10 w-8 h-8 flex items-center justify-center rounded-full bg-black/60 hover:bg-[#9e1b24] text-neutral-200 border border-white/10 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <!-- Bildseite -->
+      <div class="sm:w-1/2 bg-[#0b0b0b] relative shrink-0 aspect-[4/3] sm:aspect-auto sm:min-h-[340px]">
+        <img id="modal-image" src="" alt="" class="w-full h-full object-cover" />
+        <div id="modal-badge" class="hidden absolute bottom-2.5 left-2.5 px-2 py-0.5 text-[10px] font-mono uppercase tracking-widest bg-black/75 border border-[#b3121e] text-[#e0b8bc]"></div>
+      </div>
+
+      <!-- Infoseite -->
+      <div class="sm:w-1/2 p-5 sm:p-6 flex flex-col justify-between overflow-y-auto">
+        <div>
+          <p id="modal-category" class="text-[11px] uppercase tracking-[0.18em] text-[#cc1f2b] font-medium mb-1"></p>
+          <h3 id="modal-title" class="text-xl font-semibold text-white leading-snug"></h3>
+
+          <div id="modal-meta" class="flex items-center gap-3 mt-2.5 text-xs text-neutral-400">
+            <!-- Preis & Gewicht oder Seriennummer -->
+          </div>
+
+          <div class="w-full h-px bg-[#222] my-4"></div>
+
+          <p id="modal-desc" class="text-sm text-neutral-300 leading-relaxed"></p>
+
+          <div id="modal-details-extra" class="mt-4 space-y-2 text-xs text-neutral-400">
+            <!-- Zutaten / Herkunft oder Szenen-Verwendung / Material -->
+          </div>
+        </div>
+
+        <!-- Action Area (nur bei CANDY) -->
+        <div id="modal-action-area" class="mt-6 pt-4 border-t border-[#222]">
+          <button id="add-to-cart-btn" type="button" class="w-full py-2.5 px-4 rounded bg-[#9e1b24] hover:bg-[#b8202b] text-white text-sm font-medium transition-colors flex items-center justify-center gap-2">
+            <span>In die Tüte</span>
+          </button>
+          <p id="cart-feedback" class="text-[11px] text-center text-neutral-400 mt-2 h-3.5 opacity-0 transition-opacity"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST (Demo Warenkorb Info) ==================== -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded bg-[#161616] border border-[#9e1b24]/70 text-neutral-200 text-xs shadow-xl opacity-0 pointer-events-none transition-opacity duration-200">
+    Demo-Funktion: Keine echte Bestellmöglichkeit aktiv.
+  </div>
+
+  <script>
+    /* ==========================================================================
+       DATEN: 24 SÜSSIGKEITEN (CANDY) & 12 FILMREQUISITEN (R.I.P.)
+       ========================================================================== */
+
+    const CATEGORIES = [
+      'Alle',
+      'Lollis',
+      'Gummitiere',
+      'Schokolade',
+      'Toffees & Karamell',
+      'Zuckerstangen & Bonbons'
+    ];
+
+    const CANDY_PRODUCTS = [
+      // Lollis (4)
+      {
+        id: 'c01', name: 'Roter Wirbel-Lolli', category: 'Lollis', price: '2,40 €', weight: '65 g',
+        desc: 'Handgedrehter Zuckerlolli mit tiefroter Spirale und feiner Kirschnote. Auf Holzstiel gegossen.',
+        ingredients: 'Zucker, Glukosesirup, Säuerungsmittel Zitronensäure, natürliches Kirscharoma, Rote-Bete-Extrakt.',
+        origin: 'Werkstatt-Abfüllung, Ruhrgebiet',
+        drawType: 'lollipop_swirl', drawOpts: { c1: '#a81822', c2: '#f0e8e4', stick: '#b89b72', seed: 101 }
+      },
+      {
+        id: 'c02', name: 'Brombeer-Herz-Lolli', category: 'Lollis', price: '2,80 €', weight: '55 g',
+        desc: 'Dunkelvioletter, leicht transparenter Hartzucker-Lolli in klassischer Herzform mit herber Beerennote.',
+        ingredients: 'Zucker, Glukosesirup, Brombeersaftkonzentrat, Apfelsäure, Holunderbeerenextrakt.',
+        origin: 'Werkstatt-Abfüllung, Ruhrgebiet',
+        drawType: 'lollipop_heart', drawOpts: { c1: '#52142f', c2: '#8a234f', stick: '#c2a67d', seed: 102 }
+      },
+      {
+        id: 'c03', name: 'Zitronen-Kristall-Lolli', category: 'Lollis', price: '2,20 €', weight: '50 g',
+        desc: 'Klare, leicht bernsteinfarbene Zuckerscheibe mit spritziger Zitronenschale und rauer Bruchkante.',
+        ingredients: 'Zucker, Glukosesirup, Zitronenöl, Zitronensäure, Kurkuma-Extrakt.',
+        origin: 'Werkstatt-Abfüllung, Ruhrgebiet',
+        drawType: 'lollipop_round', drawOpts: { c1: '#d9b532', c2: '#f0d878', stick: '#b59469', seed: 103 }
+      },
+      {
+        id: 'c04', name: 'Lakritz-Scheiben-Lolli', category: 'Lollis', price: '2,60 €', weight: '60 g',
+        desc: 'Tiefschwarzer, glänzender Lolli mit intensiver Süßholzwurzel und dezenter Salmiaknote.',
+        ingredients: 'Zucker, Glukosesirup, Süßholzextrakt, Melasse, Ammoniumchlorid (max. 2%), Anisöl.',
+        origin: 'Werkstatt-Abfüllung, Ruhrgebiet',
+        drawType: 'lollipop_swirl', drawOpts: { c1: '#141414', c2: '#33302e', stick: '#9e8260', seed: 104 }
+      },
+
+      // Gummitiere (4)
+      {
+        id: 'c05', name: 'Bunte Gummibärchen', category: 'Gummitiere', price: '3,20 €', weight: '150 g',
+        desc: 'Klassische Fruchtgummi-Bärchen in Rot, Gelb, Grün und Orange. Etwas fester im Biss als Industrieware.',
+        ingredients: 'Glukosesirup, Zucker, Gelatine, Fruchtsaftkonzentrate (Apfel, Kirsche, Zitrone, Orange), Zitronensäure.',
+        origin: 'Manufaktur-Mischung, Deutschland',
+        drawType: 'gummy_bears', drawOpts: { colors: ['#b81f2a', '#d99a1e', '#3c7a36', '#c9561a'], seed: 201 }
+      },
+      {
+        id: 'c06', name: 'Saure Apfel-Würmer', category: 'Gummitiere', price: '2,90 €', weight: '140 g',
+        desc: 'Zweifarbige Fruchtgummi-Würmer mit feiner, leicht kristalliner Sauerglasur.',
+        ingredients: 'Zucker, Glukosesirup, Gelatine, Apfelsäure, Milchsäure, Apfel- und Spinatkonzentrat.',
+        origin: 'Manufaktur-Mischung, Deutschland',
+        drawType: 'gummy_worms', drawOpts: { c1: '#4c8c2b', c2: '#a8222b', sour: true, seed: 202 }
+      },
+      {
+        id: 'c07', name: 'Dunkelrote Beeren-Ringe', category: 'Gummitiere', price: '3,10 €', weight: '150 g',
+        desc: 'Weiche Schaumzucker-Fruchtgummi-Ringe mit intensivem Sauerkirsch-Geschmack.',
+        ingredients: 'Glukosesirup, Zucker, Gelatine, Sauerkirschsaft, Zitronensäure, pflanzliches Öl (Carnaubawachs).',
+        origin: 'Manufaktur-Mischung, Deutschland',
+        drawType: 'gummy_rings', drawOpts: { c1: '#8f1924', c2: '#c9404b', seed: 203 }
+      },
+      {
+        id: 'c08', name: 'Cola-Fläschchen', category: 'Gummitiere', price: '2,70 €', weight: '130 g',
+        desc: 'Traditionelle kleine Cola-Gummiflaschen mit feiner Karamellfarbe und leichtem Limetten-Abgang.',
+        ingredients: 'Glukosesirup, Zucker, Gelatine, Zuckerkulör, Zitronensäure, natürliches Cola-Aroma.',
+        origin: 'Manufaktur-Mischung, Deutschland',
+        drawType: 'gummy_bottles', drawOpts: { c1: '#3b1e12', c2: '#c9a677', seed: 204 }
+      },
+
+      // Schokolade (5)
+      {
+        id: 'c09', name: 'Dunkle Schokoladentafel 75%', category: 'Schokolade', price: '4,50 €', weight: '100 g',
+        desc: 'Kräftige Edelbitter-Schokolade mit sauberer Bruchkante, leichten Röstnoten und trockenem Abgang.',
+        ingredients: 'Kakaomasse, Rohrzucker, Kakaobutter. Kakao: 75% mindestens.',
+        origin: 'Bean-to-Bar Charge, NRW',
+        drawType: 'chocolate_bar', drawOpts: { color: '#241612', accent: '#36211b', seed: 301 }
+      },
+      {
+        id: 'c10', name: 'Salz-Karamell-Bruchschokolade', category: 'Schokolade', price: '4,90 €', weight: '110 g',
+        desc: 'Unregelmäßig gebrochene Vollmilchschokolade, durchzogen von knusprigen Karamellsplittern und Meersalz.',
+        ingredients: 'Zucker, Kakaobutter, Vollmilchpulver, Kakaomasse, Karamellstückchen, Meersalz, Sojalecithin.',
+        origin: 'Bean-to-Bar Charge, NRW',
+        drawType: 'chocolate_bark', drawOpts: { color: '#3b241a', bits: '#c48d3f', salt: true, seed: 302 }
+      },
+      {
+        id: 'c11', name: 'Geröstete Mandel-Pralinen', category: 'Schokolade', price: '4,80 €', weight: '90 g',
+        desc: 'Sechs handgerollte Pralinen mit feinem Kakaopuder-Mantel und knackigem Mandelkern.',
+        ingredients: 'Kakaomasse, Mandeln (24%), Zucker, Kakaobutter, Sahne, Kakaopulver.',
+        origin: 'Konditorei-Anfertigung, Duisburg',
+        drawType: 'pralines', drawOpts: { color: '#2b1812', powder: '#4d3023', seed: 303 }
+      },
+      {
+        id: 'c12', name: 'Weiße Himbeer-Splitter', category: 'Schokolade', price: '4,20 €', weight: '95 g',
+        desc: 'Cremige weiße Schokolade in groben Bruchstücken mit gefriergetrockneten Himbeerkrümeln.',
+        ingredients: 'Kakaobutter, Zucker, Vollmilchpulver, gefriergetrocknete Himbeeren (4%), Vanilleextrakt.',
+        origin: 'Bean-to-Bar Charge, NRW',
+        drawType: 'chocolate_bark', drawOpts: { color: '#dfd6c7', bits: '#9c1c31', salt: false, seed: 304 }
+      },
+      {
+        id: 'c13', name: 'Kaffee-Schoko-Bohnen', category: 'Schokolade', price: '3,60 €', weight: '100 g',
+        desc: 'Ganze geröstete Espressobohnen, mehrfach in dunkler Kuvertüre dragiert.',
+        ingredients: 'Zartbitterschokolade (85%), geröstete Kaffeebohnen (14%), Überzugsmittel Gummi arabicum.',
+        origin: 'Werkstatt-Abfüllung, Ruhrgebiet',
+        drawType: 'dragees', drawOpts: { colors: ['#1f1310', '#2e1d18', '#140c0a'], shape: 'oval', seed: 305 }
+      },
+
+      // Toffees & Karamell (5)
+      {
+        id: 'c14', name: 'Weiche Butter-Toffees', category: 'Toffees & Karamell', price: '3,40 €', weight: '120 g',
+        desc: 'Langsam eingekochte Sahne-Butter-Toffees in leicht unregelmäßigen Würfeln. Zartschmelzend.',
+        ingredients: 'Glukosesirup, Kondensmilch, Zucker, Butter (14%), Meersalz, Vanillemark.',
+        origin: 'Kessel-Kochung, Deutschland',
+        drawType: 'caramel_cubes', drawOpts: { c1: '#8c5523', c2: '#b37436', seed: 401 }
+      },
+      {
+        id: 'c15', name: 'Salz-Karamell-Würfel', category: 'Toffees & Karamell', price: '3,80 €', weight: '120 g',
+        desc: 'Dunkel bernsteinfarbene Karamellwürfel mit sichtbaren Flocken von grobem Meersalz.',
+        ingredients: 'Zucker, Sahne, Glukosesirup, Butter, Fleur de Sel (1,5%).',
+        origin: 'Kessel-Kochung, Deutschland',
+        drawType: 'caramel_cubes', drawOpts: { c1: '#6e3e16', c2: '#995c26', salt: true, seed: 402 }
+      },
+      {
+        id: 'c16', name: 'Espresso-Sahne-Toffee', category: 'Toffees & Karamell', price: '3,70 €', weight: '110 g',
+        desc: 'Kräftige Kaffee-Toffees mit dunkler Marmorierung und ausgewogener Süße.',
+        ingredients: 'Glukosesirup, Zucker, Sahne, Butter, löslicher Bohnenkaffee (3%), Kakao.',
+        origin: 'Kessel-Kochung, Deutschland',
+        drawType: 'caramel_cubes', drawOpts: { c1: '#3b2416', c2: '#613c26', seed: 403 }
+      },
+      {
+        id: 'c17', name: 'Mandel-Krokant-Stücke', category: 'Toffees & Karamell', price: '3,90 €', weight: '100 g',
+        desc: 'Knusprig gebrochenes Karamell-Krokant mit gerösteten Mandelsplittern.',
+        ingredients: 'Zucker, Mandeln (30%), Butter, Glukosesirup, Prise Salz.',
+        origin: 'Kessel-Kochung, Deutschland',
+        drawType: 'brittle', drawOpts: { c1: '#9c6221', nut: '#d9c2a3', seed: 404 }
+      },
+      {
+        id: 'c18', name: 'Honig-Vanille-Fudge', category: 'Toffees & Karamell', price: '3,50 €', weight: '125 g',
+        desc: 'Bröckelig-zartes Fudge mit Blütenhonig und echter Bourbon-Vanille.',
+        ingredients: 'Zucker, Kondensmilch, Butter, Blütenhonig (10%), Vanilleextrakt.',
+        origin: 'Kessel-Kochung, Deutschland',
+        drawType: 'caramel_cubes', drawOpts: { c1: '#b8915c', c2: '#d4b07d', seed: 405 }
+      },
+
+      // Zuckerstangen & Bonbons (6)
+      {
+        id: 'c19', name: 'Rot-weiße Zuckerstange', category: 'Zuckerstangen & Bonbons', price: '1,90 €', weight: '45 g',
+        desc: 'Traditionelle gebogene Pfefferminz-Zuckerstange mit klaren roten Streifen.',
+        ingredients: 'Zucker, Glukosesirup, natürliches Pfefferminzöl, Rote-Bete-Saftkonzentrat.',
+        origin: 'Werkstatt-Abfüllung, Ruhrgebiet',
+        drawType: 'candy_cane', drawOpts: { c1: '#b01924', c2: '#ede8e4', seed: 501 }
+      },
+      {
+        id: 'c20', name: 'Dunkle Lakritz-Schnecken', category: 'Zuckerstangen & Bonbons', price: '2,50 €', weight: '130 g',
+        desc: 'Fest gerollte Lakritz-Spiralen mit klassisch-würzigem Süßholz-Aroma.',
+        ingredients: 'Melasse, Weizenmehl, Glukosesirup, Süßholzextrakt, Kochsalz, Anisöl.',
+        origin: 'Norddeutsche Rezeptur',
+        drawType: 'licorice_roll', drawOpts: { seed: 502 }
+      },
+      {
+        id: 'c21', name: 'Kirsch-Glaskissen', category: 'Zuckerstangen & Bonbons', price: '2,30 €', weight: '120 g',
+        desc: 'Kleine kissenförmige Hartbonbons, außen fein bepudert, innen tiefrot und fruchtig.',
+        ingredients: 'Zucker, Glukosesirup, Sauerkirschsaftkonzentrat, Zitronensäure.',
+        origin: 'Werkstatt-Abfüllung, Ruhrgebiet',
+        drawType: 'hard_candies', drawOpts: { colors: ['#8c151e', '#a8222c', '#6e1017'], seed: 503 }
+      },
+      {
+        id: 'c22', name: 'Eukalyptus-Menthol-Drops', category: 'Zuckerstangen & Bonbons', price: '2,10 €', weight: '115 g',
+        desc: 'Kühlende, leicht grünlich-matte Hartbonbons für einen klaren Geschmack.',
+        ingredients: 'Zucker, Glukosesirup, Eukalyptusöl, Menthol, pflanzliches Konzentrat.',
+        origin: 'Werkstatt-Abfüllung, Ruhrgebiet',
+        drawType: 'hard_candies', drawOpts: { colors: ['#4b6b59', '#628571', '#385243'], seed: 504 }
+      },
+      {
+        id: 'c23', name: 'Bunte Zucker-Dragées', category: 'Zuckerstangen & Bonbons', price: '2,60 €', weight: '140 g',
+        desc: 'Knackige Zuckerperlen in gedeckten Retro-Farben mit zartem Schokoladenkern.',
+        ingredients: 'Zucker, Kakaomasse, Kakaobutter, Vollmilchpulver, Reisstärke, Farbstoffe (Anthocyane, Kurkumin).',
+        origin: 'Manufaktur-Mischung, Deutschland',
+        drawType: 'dragees', drawOpts: { colors: ['#9e1b24', '#c9a63a', '#3b5c49', '#cfc7bc'], shape: 'round', seed: 505 }
+      },
+      {
+        id: 'c24', name: 'Vanille-Marshmallows', category: 'Zuckerstangen & Bonbons', price: '2,90 €', weight: '100 g',
+        desc: 'Weiche, würfelige Schaumzucker-Stücke mit feiner Puderzucker-Staubschicht.',
+        ingredients: 'Zucker, Glukosesirup, Wasser, Gelatine, Maisstärke, Bourbon-Vanille.',
+        origin: 'Werkstatt-Abfüllung, Ruhrgebiet',
+        drawType: 'marshmallows', drawOpts: { seed: 506 }
+      }
+    ];
+
+    const RIP_PROPS = [
+      {
+        id: 'r01', serial: 'RP-004-A', name: 'Asphalt-Staub #04', scene: 'Akt I – Hinterhof',
+        material: 'Gemahlene Speisestärke, Aktivkohle (Lebensmittelqualität)',
+        desc: 'Feinkörniges, mattschwarzes Requisiten-Pulver. Wird in der Hinterhof-Szene als Rückstand in einem offenen Metalldeckel gezeigt.',
+        drawType: 'rip_powder', drawOpts: { color: '#2b2b2e', dust: '#4a4a4f', seed: 901 }
+      },
+      {
+        id: 'r02', serial: 'RP-012-G', name: 'Nachtschatten-Glas', scene: 'Akt II – Labor',
+        material: 'Gegossenes Zuckerglas, blaue & rote Lebensmittelfarbe',
+        desc: 'Splitternde Attrappen-Scherben aus Isomalt-Zucker. Für Nahaufnahmen auf dunklem Schiefer vorbereitet.',
+        drawType: 'rip_shards', drawOpts: { c1: '#2d1a38', c2: '#5c2c6e', seed: 902 }
+      },
+      {
+        id: 'r03', serial: 'RP-007-B', name: 'Rost-Kapsel 7B', scene: 'Akt II – Archiv',
+        material: 'Leere Gelatinekapseln, Kakao-Paprika-Mischung',
+        desc: 'Zweiteilige Steckkapseln mit künstlicher Patina. Dienen im Film als nicht näher definierte Fundstücke.',
+        drawType: 'rip_capsules', drawOpts: { c1: '#6e2c1a', c2: '#2e1c16', seed: 903 }
+      },
+      {
+        id: 'r04', serial: 'RP-019-K', name: 'Blei-Kristall', scene: 'Akt I – Keller',
+        material: 'Kandiszucker, graues Glanzpuder (ungiftig)',
+        desc: 'Grobe, metallisch wirkende Kristallbrocken für eine Labor-Szene unter schwachem Rotlicht.',
+        drawType: 'rip_crystals', drawOpts: { c1: '#4a4e54', c2: '#8a9099', seed: 904 }
+      },
+      {
+        id: 'r05', serial: 'RP-021-P', name: 'Kaltbrand-Pulver', scene: 'Akt III – Lagerhalle',
+        material: 'Zuckerpuder, Lebensmittelfarbe Eisenoxid-Rot',
+        desc: 'Tiefrotes, leicht verklumptes Pulver. Im Drehbuch als Spur auf der Werkbank platziert.',
+        drawType: 'rip_powder', drawOpts: { color: '#7a1219', dust: '#a8222b', seed: 905 }
+      },
+      {
+        id: 'r06', serial: 'RP-002-V', name: 'Blut-Harz V2', scene: 'Akt II – Verhörraum',
+        material: 'Maissirup, Lebensmittelfarbe, Kakaopulver',
+        desc: 'Zähflüssige, dunkelrote Filmblut-Variante auf Sirupbasis. Verklumpt bei Kälte zu einer harzartigen Masse.',
+        drawType: 'rip_resin', drawOpts: { c1: '#4f070c', c2: '#8f0f19', seed: 906 }
+      },
+      {
+        id: 'r07', serial: 'RP-033-X', name: 'Schwarze Asche', scene: 'Akt III – Finale',
+        material: 'Zerriebene Lakritz-Flocken, Kohlepulver',
+        desc: 'Leicht flockige, dunkle Rückstände für die letzte Kamerafahrt über den leeren Tisch.',
+        drawType: 'rip_ash', drawOpts: { seed: 907 }
+      },
+      {
+        id: 'r08', serial: 'RP-009-P', name: 'Vakuum-Pille 09', scene: 'Akt II – Labor',
+        material: 'Gepresster Traubenzucker, matte Glasur',
+        desc: 'Kleine, unbeschriftete Presslinge mit sauberer Bruchrille. Requisit für das Inventar-Regal.',
+        drawType: 'rip_pills', drawOpts: { color: '#b5ada8', crack: '#4f4844', seed: 908 }
+      },
+      {
+        id: 'r09', serial: 'RP-044-S', name: 'Nebel-Salz', scene: 'Akt I – Gasse',
+        material: 'Grobes Meersalz, Aktivkohle-Spuren',
+        desc: 'Weiß-graue Salzkristalle, die bei Gegenlicht eine staubige Struktur auf dunklem Holz erzeugen.',
+        drawType: 'rip_crystals', drawOpts: { c1: '#8c8a86', c2: '#d4d0c9', seed: 909 }
+      },
+      {
+        id: 'r10', serial: 'RP-015-T', name: 'Eisen-Tinte', scene: 'Akt II – Archiv',
+        material: 'Wasser, schwarze & rote Speisefarbe, Glycerin',
+        desc: 'Dicke, glänzende Tropfenflüssigkeit für die Makro-Aufnahme auf einer Glasplatte.',
+        drawType: 'rip_drops', drawOpts: { c1: '#1a0a0c', c2: '#5e1118', seed: 910 }
+      },
+      {
+        id: 'r11', serial: 'RP-027-W', name: 'Scherben-Wachs', scene: 'Akt III – Dachboden',
+        material: 'Bienenwachs-Ersatz (Paraffin), roter Farbstoff',
+        desc: 'Unregelmäßig zerbrochene Wachsscheiben mit stumpfen Kanten. Unbedenkliches Set-Requisit.',
+        drawType: 'rip_wax', drawOpts: { c1: '#6e161d', c2: '#a82f38', seed: 911 }
+      },
+      {
+        id: 'r12', serial: 'RP-040-D', name: 'Stille-Tropfen', scene: 'Akt III – Abspann',
+        material: 'Reines Glycerin, Lebensmittelfarbe',
+        desc: 'Klare, leicht viskose Tropfen mit minimaler Rotfärbung für die abschließende Standaufnahme.',
+        drawType: 'rip_drops', drawOpts: { c1: '#3b0c10', c2: '#b3121e', seed: 912 }
+      }
+    ];
+
+    /* ==========================================================================
+       PROZEDURALE FOTO-ENGINE (Canvas -> Data-URI, 36 eindeutige Bilder)
+       Simuliert rohe, leicht körnige Handyfotos auf dunkler Oberfläche
+       ========================================================================== */
+
+    // Deterministischer PRNG für reproduzierbare, aber einzigartige Details
+    function createRng(seed) {
+      let s = seed >>> 0;
+      return function () {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function drawTableBackground(ctx, w, h, rng, isRip) {
+      // Dunkler Holz- oder Steintisch-Gradient
+      const bg = ctx.createRadialGradient(w * 0.48, h * 0.42, w * 0.08, w * 0.5, h * 0.5, w * 0.78);
+      if (isRip) {
+        bg.addColorStop(0, '#1c1213');
+        bg.addColorStop(0.65, '#0f0a0b');
+        bg.addColorStop(1, '#070505');
+      } else {
+        bg.addColorStop(0, '#24211f');
+        bg.addColorStop(0.65, '#141211');
+        bg.addColorStop(1, '#0b0a0a');
+      }
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Feine Oberflächen-Struktur (Holzmaserung / Stein)
+      ctx.save();
+      for (let i = 0; i < 45; i++) {
+        const y = rng() * h;
+        ctx.strokeStyle = isRip
+          ? `rgba(120, 40, 45, ${rng() * 0.045})`
+          : `rgba(255, 245, 235, ${rng() * 0.035})`;
+        ctx.lineWidth = 0.5 + rng() * 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(w * 0.3, y + (rng() - 0.5) * 8, w * 0.7, y + (rng() - 0.5) * 8, w, y + (rng() - 0.5) * 6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function applyCameraNoiseAndVignette(ctx, w, h, rng, isRip) {
+      // Dezentes Handyfoto-Rauschen
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      const strength = isRip ? 16 : 11;
+      for (let i = 0; i < d.length; i += 4) {
+        const n = (rng() - 0.5) * strength;
+        d[i] = Math.min(255, Math.max(0, d[i] + n));
+        d[i + 1] = Math.min(255, Math.max(0, d[i + 1] + n));
+        d[i + 2] = Math.min(255, Math.max(0, d[i + 2] + n));
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      // Vignette
+      const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.25, w * 0.5, h * 0.5, w * 0.75);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(0,0,0,0.62)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    function drawSoftShadow(ctx, x, y, rx, ry, rot = 0, alpha = 0.55) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.fillStyle = `rgba(0, 0, 0, ${alpha})`;
+      ctx.filter = 'blur(8px)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function renderAssetImage(item, isRip) {
+      const w = 480;
+      const h = 360;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      const o = item.drawOpts;
+      const rng = createRng(o.seed);
+
+      drawTableBackground(ctx, w, h, rng, isRip);
+
+      const cx = w / 2;
+      const cy = h / 2;
+
+      switch (item.drawType) {
+        case 'lollipop_swirl': {
+          // Stiel
+          drawSoftShadow(ctx, cx + 10, cy + 78, 12, 68, -0.18, 0.5);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-0.18);
+          ctx.fillStyle = o.stick;
+          ctx.fillRect(-5, 20, 10, 120);
+          ctx.restore();
+          // Kopf
+          drawSoftShadow(ctx, cx + 6, cy - 12, 74, 74, 0, 0.65);
+          ctx.save();
+          ctx.translate(cx, cy - 22);
+          ctx.beginPath();
+          ctx.arc(0, 0, 68, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.fillStyle = o.c2;
+          ctx.fillRect(-70, -70, 140, 140);
+          ctx.strokeStyle = o.c1;
+          ctx.lineWidth = 13;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          for (let a = 0; a < Math.PI * 8; a += 0.12) {
+            const r = a * 2.9;
+            const px = Math.cos(a) * r;
+            const py = Math.sin(a) * r;
+            if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          // Glanz
+          const g = ctx.createRadialGradient(-24, -26, 4, -10, -10, 82);
+          g.addColorStop(0, 'rgba(255,255,255,0.28)');
+          g.addColorStop(0.5, 'rgba(255,255,255,0.02)');
+          g.addColorStop(1, 'rgba(0,0,0,0.45)');
+          ctx.fillStyle = g;
+          ctx.fillRect(-70, -70, 140, 140);
+          ctx.restore();
+          break;
+        }
+        case 'lollipop_heart': {
+          ctx.save();
+          ctx.translate(cx, cy + 5);
+          ctx.rotate(0.14);
+          ctx.fillStyle = o.stick;
+          ctx.fillRect(-5, 25, 10, 115);
+          drawSoftShadow(ctx, 8, -18, 62, 58, 0, 0.65);
+          const heart = new Path2D();
+          heart.moveTo(0, 42);
+          heart.bezierCurveTo(-65, -2, -62, -62, 0, -28);
+          heart.bezierCurveTo(62, -62, 65, -2, 0, 42);
+          const grad = ctx.createRadialGradient(-18, -28, 6, 0, -10, 75);
+          grad.addColorStop(0, o.c2);
+          grad.addColorStop(1, o.c1);
+          ctx.fillStyle = grad;
+          ctx.fill(heart);
+          ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(-20, -22, 16, Math.PI * 1.1, Math.PI * 1.6);
+          ctx.stroke();
+          ctx.restore();
+          break;
+        }
+        case 'lollipop_round': {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(0.1);
+          ctx.fillStyle = o.stick;
+          ctx.fillRect(-4, 24, 8, 120);
+          drawSoftShadow(ctx, 8, -16, 60, 60, 0, 0.65);
+          const grad = ctx.createRadialGradient(-20, -35, 6, 0, -20, 70);
+          grad.addColorStop(0, o.c2);
+          grad.addColorStop(1, o.c1);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(0, -20, 56, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.beginPath();
+          ctx.ellipse(-20, -40, 16, 7, -0.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          break;
+        }
+        case 'gummy_bears': {
+          for (let i = 0; i < 9; i++) {
+            const x = cx + (rng() - 0.5) * 240;
+            const y = cy + (rng() - 0.5) * 150;
+            const rot = (rng() - 0.5) * Math.PI * 2;
+            const col = o.colors[i % o.colors.length];
+            drawSoftShadow(ctx, x + 5, y + 6, 22, 26, rot, 0.55);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.fillStyle = col;
+            // Ohren
+            ctx.beginPath(); ctx.arc(-10, -22, 6, 0, Math.PI * 2); ctx.arc(10, -22, 6, 0, Math.PI * 2); ctx.fill();
+            // Kopf & Körper
+            ctx.beginPath(); ctx.arc(0, -14, 12, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(0, 6, 14, 16, 0, 0, Math.PI * 2); ctx.fill();
+            // Arme & Beine
+            ctx.beginPath(); ctx.arc(-13, 0, 5.5, 0, Math.PI * 2); ctx.arc(13, 0, 5.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(-9, 20, 6, 0, Math.PI * 2); ctx.arc(9, 20, 6, 0, Math.PI * 2); ctx.fill();
+            // Glanz
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.beginPath(); ctx.ellipse(-5, -16, 4, 2, -0.5, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+          break;
+        }
+        case 'gummy_worms': {
+          for (let i = 0; i < 6; i++) {
+            const x = cx + (rng() - 0.5) * 190;
+            const y = cy + (rng() - 0.5) * 120;
+            const rot = (rng() - 0.5) * Math.PI;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 18;
+            ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+            ctx.beginPath(); ctx.moveTo(-45, 5); ctx.bezierCurveTo(-15, -22, 15, 28, 45, 0); ctx.stroke();
+
+            ctx.lineWidth = 16;
+            ctx.strokeStyle = o.c1;
+            ctx.beginPath(); ctx.moveTo(-45, 0); ctx.bezierCurveTo(-15, -27, 0, 4, 0, 0); ctx.stroke();
+            ctx.strokeStyle = o.c2;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(15, 22, 30, 8, 45, -5); ctx.stroke();
+            if (o.sour) {
+              ctx.fillStyle = 'rgba(255,255,255,0.55)';
+              for (let k = 0; k < 28; k++) {
+                ctx.fillRect((rng() - 0.5) * 85, (rng() - 0.5) * 20, 1.5, 1.5);
+              }
+            }
+            ctx.restore();
+          }
+          break;
+        }
+        case 'gummy_rings': {
+          for (let i = 0; i < 6; i++) {
+            const x = cx + (rng() - 0.5) * 220;
+            const y = cy + (rng() - 0.5) * 120;
+            drawSoftShadow(ctx, x + 4, y + 6, 36, 34, 0, 0.55);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.lineWidth = 18;
+            ctx.strokeStyle = i % 2 === 0 ? o.c1 : o.c2;
+            ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+            ctx.beginPath(); ctx.arc(-2, -2, 26, Math.PI * 1.1, Math.PI * 1.65); ctx.stroke();
+            ctx.restore();
+          }
+          break;
+        }
+        case 'gummy_bottles': {
+          for (let i = 0; i < 7; i++) {
+            const x = cx + (rng() - 0.5) * 220;
+            const y = cy + (rng() - 0.5) * 120;
+            const rot = (rng() - 0.5) * 2.2;
+            drawSoftShadow(ctx, x + 4, y + 6, 16, 32, rot, 0.55);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.fillStyle = o.c2;
+            ctx.fillRect(-6, -28, 12, 14);
+            ctx.fillStyle = o.c1;
+            ctx.beginPath();
+            ctx.roundRect(-12, -16, 24, 42, 6);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.18)';
+            ctx.fillRect(-7, -10, 4, 28);
+            ctx.restore();
+          }
+          break;
+        }
+        case 'chocolate_bar': {
+          drawSoftShadow(ctx, cx + 10, cy + 14, 130, 82, -0.08, 0.65);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-0.08);
+          ctx.fillStyle = o.color;
+          ctx.beginPath(); ctx.roundRect(-122, -74, 244, 148, 4); ctx.fill();
+          for (let r = 0; r < 2; r++) {
+            for (let c = 0; c < 4; c++) {
+              const bx = -112 + c * 58;
+              const by = -64 + r * 66;
+              ctx.fillStyle = o.accent;
+              ctx.fillRect(bx, by, 50, 58);
+              ctx.fillStyle = o.color;
+              ctx.fillRect(bx + 5, by + 5, 40, 48);
+            }
+          }
+          ctx.restore();
+          break;
+        }
+        case 'chocolate_bark': {
+          for (let i = 0; i < 4; i++) {
+            const x = cx + (rng() - 0.5) * 140;
+            const y = cy + (rng() - 0.5) * 80;
+            const rot = (rng() - 0.5) * 0.8;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.fillStyle = 'rgba(0,0,0,0.55)';
+            ctx.beginPath(); ctx.moveTo(-62, -26); ctx.lineTo(48, -42); ctx.lineTo(74, 28); ctx.lineTo(-34, 48); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = o.color;
+            ctx.beginPath(); ctx.moveTo(-66, -32); ctx.lineTo(44, -48); ctx.lineTo(70, 22); ctx.lineTo(-38, 42); ctx.closePath(); ctx.fill();
+            // Bits
+            ctx.fillStyle = o.bits;
+            for (let b = 0; b < 12; b++) {
+              ctx.beginPath();
+              ctx.arc((rng() - 0.5) * 80, (rng() - 0.5) * 50, 2 + rng() * 4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            if (o.salt) {
+              ctx.fillStyle = 'rgba(255,255,255,0.65)';
+              for (let s = 0; s < 14; s++) ctx.fillRect((rng() - 0.5) * 85, (rng() - 0.5) * 55, 2, 2);
+            }
+            ctx.restore();
+          }
+          break;
+        }
+        case 'pralines': {
+          const pts = [[-75, -35], [10, -45], [82, -10], [-42, 42], [35, 38], [0, -2]];
+          pts.forEach(([dx, dy]) => {
+            drawSoftShadow(ctx, cx + dx + 6, cy + dy + 8, 28, 26, 0, 0.6);
+            ctx.fillStyle = o.color;
+            ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 25, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = o.powder;
+            for (let k = 0; k < 25; k++) {
+              ctx.fillRect(cx + dx + (rng() - 0.5) * 32, cy + dy + (rng() - 0.5) * 32, 2, 2);
+            }
+          });
+          break;
+        }
+        case 'caramel_cubes': {
+          const pts = [[-75, -20, -0.2], [-10, -35, 0.15], [68, -18, 0.3], [-40, 42, 0.22], [38, 40, -0.18]];
+          pts.forEach(([dx, dy, rot]) => {
+            drawSoftShadow(ctx, cx + dx + 6, cy + dy + 9, 30, 24, rot, 0.6);
+            ctx.save();
+            ctx.translate(cx + dx, cy + dy);
+            ctx.rotate(rot);
+            const grad = ctx.createLinearGradient(-26, -24, 26, 24);
+            grad.addColorStop(0, o.c2);
+            grad.addColorStop(1, o.c1);
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.roundRect(-26, -22, 52, 44, 6); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.12)';
+            ctx.fillRect(-20, -16, 40, 10);
+            if (o.salt) {
+              ctx.fillStyle = 'rgba(255,255,255,0.72)';
+              for (let s = 0; s < 10; s++) ctx.fillRect((rng() - 0.5) * 34, (rng() - 0.5) * 28, 2.2, 2.2);
+            }
+            ctx.restore();
+          });
+          break;
+        }
+        case 'brittle': {
+          for (let i = 0; i < 4; i++) {
+            const x = cx + (rng() - 0.5) * 140;
+            const y = cy + (rng() - 0.5) * 80;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate((rng() - 0.5) * 1.1);
+            ctx.fillStyle = o.c1;
+            ctx.beginPath(); ctx.moveTo(-45, -20); ctx.lineTo(35, -32); ctx.lineTo(52, 18); ctx.lineTo(-22, 34); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = o.nut;
+            for (let k = 0; k < 10; k++) {
+              ctx.beginPath(); ctx.ellipse((rng() - 0.5) * 58, (rng() - 0.5) * 38, 6, 3.5, rng() * 3, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+          }
+          break;
+        }
+        case 'candy_cane': {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-0.42);
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 28;
+          ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+          ctx.beginPath(); ctx.moveTo(-6, 108); ctx.lineTo(-6, -42); ctx.arc(30, -42, 36, Math.PI, 0, false); ctx.stroke();
+
+          ctx.lineWidth = 24;
+          ctx.strokeStyle = o.c2;
+          ctx.beginPath(); ctx.moveTo(0, 102); ctx.lineTo(0, -48); ctx.arc(36, -48, 36, Math.PI, 0, false); ctx.stroke();
+
+          ctx.strokeStyle = o.c1;
+          ctx.setLineDash([12, 18]);
+          ctx.beginPath(); ctx.moveTo(0, 102); ctx.lineTo(0, -48); ctx.arc(36, -48, 36, Math.PI, 0, false); ctx.stroke();
+          ctx.restore();
+          break;
+        }
+        case 'licorice_roll': {
+          const centers = [[-55, -10], [58, 12]];
+          centers.forEach(([dx, dy]) => {
+            drawSoftShadow(ctx, cx + dx + 8, cy + dy + 10, 56, 56, 0, 0.65);
+            ctx.save();
+            ctx.translate(cx + dx, cy + dy);
+            ctx.strokeStyle = '#171717';
+            ctx.lineWidth = 10;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            for (let a = 0; a < Math.PI * 9; a += 0.15) {
+              const r = a * 2.1;
+              const px = Math.cos(a) * r;
+              const py = Math.sin(a) * r;
+              if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            ctx.restore();
+          });
+          break;
+        }
+        case 'hard_candies': {
+          for (let i = 0; i < 10; i++) {
+            const x = cx + (rng() - 0.5) * 230;
+            const y = cy + (rng() - 0.5) * 140;
+            const rot = rng() * Math.PI;
+            drawSoftShadow(ctx, x + 4, y + 6, 22, 18, rot, 0.55);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.fillStyle = o.colors[i % o.colors.length];
+            ctx.beginPath(); ctx.roundRect(-20, -14, 40, 28, 10); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.2)';
+            ctx.beginPath(); ctx.ellipse(-6, -5, 8, 3, -0.2, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+          break;
+        }
+        case 'dragees': {
+          for (let i = 0; i < 24; i++) {
+            const x = cx + (rng() - 0.5) * 250;
+            const y = cy + (rng() - 0.5) * 155;
+            const col = o.colors[i % o.colors.length];
+            drawSoftShadow(ctx, x + 3, y + 4, 13, 12, 0, 0.5);
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            if (o.shape === 'oval') ctx.ellipse(x, y, 13, 9, rng() * 3, 0, Math.PI * 2);
+            else ctx.arc(x, y, 11.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.beginPath(); ctx.arc(x - 3, y - 3, 2.5, 0, Math.PI * 2); ctx.fill();
+          }
+          break;
+        }
+        case 'marshmallows': {
+          const pts = [[-70, -25, -0.15], [5, -30, 0.2], [75, -10, -0.25], [-30, 42, 0.12], [45, 45, 0.3]];
+          pts.forEach(([dx, dy, rot]) => {
+            drawSoftShadow(ctx, cx + dx + 6, cy + dy + 8, 30, 28, rot, 0.55);
+            ctx.save();
+            ctx.translate(cx + dx, cy + dy);
+            ctx.rotate(rot);
+            ctx.fillStyle = '#ddd7ce';
+            ctx.beginPath(); ctx.roundRect(-26, -24, 52, 48, 12); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            ctx.fillRect(-16, -16, 32, 10);
+            ctx.restore();
+          });
+          break;
+        }
+        /* ==================== R.I.P. FILMREQUISITEN ==================== */
+        case 'rip_powder': {
+          // Unregelmäßiger Pulverhaufen
+          const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, 120);
+          g.addColorStop(0, o.color);
+          g.addColorStop(0.6, o.dust);
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.ellipse(cx, cy, 115, 78, 0.1, 0, Math.PI * 2); ctx.fill();
+          for (let i = 0; i < 420; i++) {
+            const r = Math.pow(rng(), 0.7) * 125;
+            const a = rng() * Math.PI * 2;
+            ctx.fillStyle = i % 2 === 0 ? o.color : o.dust;
+            ctx.fillRect(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.68, 2 + rng() * 2, 2 + rng() * 2);
+          }
+          break;
+        }
+        case 'rip_shards': {
+          for (let i = 0; i < 7; i++) {
+            const x = cx + (rng() - 0.5) * 200;
+            const y = cy + (rng() - 0.5) * 120;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rng() * Math.PI * 2);
+            ctx.fillStyle = i % 2 === 0 ? o.c1 : o.c2;
+            ctx.globalAlpha = 0.85;
+            ctx.beginPath(); ctx.moveTo(-36, -8); ctx.lineTo(14, -22); ctx.lineTo(40, 12); ctx.lineTo(-10, 20); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            ctx.restore();
+          }
+          break;
+        }
+        case 'rip_capsules': {
+          for (let i = 0; i < 6; i++) {
+            const x = cx + (rng() - 0.5) * 210;
+            const y = cy + (rng() - 0.5) * 120;
+            const rot = rng() * Math.PI;
+            drawSoftShadow(ctx, x + 4, y + 6, 26, 12, rot, 0.65);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.fillStyle = o.c1;
+            ctx.beginPath(); ctx.roundRect(-24, -10, 26, 20, [10, 0, 0, 10]); ctx.fill();
+            ctx.fillStyle = o.c2;
+            ctx.beginPath(); ctx.roundRect(0, -10, 24, 20, [0, 10, 10, 0]); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.16)';
+            ctx.fillRect(-16, -6, 32, 3);
+            ctx.restore();
+          }
+          break;
+        }
+        case 'rip_crystals': {
+          for (let i = 0; i < 12; i++) {
+            const x = cx + (rng() - 0.5) * 210;
+            const y = cy + (rng() - 0.5) * 125;
+            const s = 12 + rng() * 20;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rng() * 3);
+            ctx.fillStyle = i % 2 === 0 ? o.c1 : o.c2;
+            ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.8, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.7, s * 0.2); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+            ctx.stroke();
+            ctx.restore();
+          }
+          break;
+        }
+        case 'rip_resin': {
+          drawSoftShadow(ctx, cx, cy + 6, 105, 65, 0, 0.7);
+          const g = ctx.createRadialGradient(cx - 20, cy - 15, 10, cx, cy, 100);
+          g.addColorStop(0, o.c2);
+          g.addColorStop(1, o.c1);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(cx - 95, cy - 10);
+          ctx.bezierCurveTo(cx - 80, cy - 75, cx + 40, cy - 82, cx + 92, cy - 15);
+          ctx.bezierCurveTo(cx + 110, cy + 45, cx + 10, cy + 88, cx - 78, cy + 52);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.25)';
+          ctx.beginPath(); ctx.ellipse(cx - 30, cy - 28, 22, 8, -0.4, 0, Math.PI * 2); ctx.fill();
+          break;
+        }
+        case 'rip_ash': {
+          for (let i = 0; i < 360; i++) {
+            const x = cx + (rng() - 0.5) * 260;
+            const y = cy + (rng() - 0.5) * 165;
+            ctx.fillStyle = `rgba(${25 + rng() * 35}, ${22 + rng() * 30}, ${24 + rng() * 30}, ${0.45 + rng() * 0.5})`;
+            ctx.fillRect(x, y, 2 + rng() * 5, 1.5 + rng() * 4);
+          }
+          break;
+        }
+        case 'rip_pills': {
+          for (let i = 0; i < 7; i++) {
+            const x = cx + (rng() - 0.5) * 200;
+            const y = cy + (rng() - 0.5) * 120;
+            const rot = rng() * Math.PI;
+            drawSoftShadow(ctx, x + 4, y + 6, 18, 18, 0, 0.65);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.fillStyle = o.color;
+            ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = o.crack;
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(14, 0); ctx.stroke();
+            ctx.restore();
+          }
+          break;
+        }
+        case 'rip_drops': {
+          for (let i = 0; i < 9; i++) {
+            const x = cx + (rng() - 0.5) * 220;
+            const y = cy + (rng() - 0.5) * 130;
+            const r = 10 + rng() * 20;
+            const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 2, x, y, r);
+            g.addColorStop(0, o.c2);
+            g.addColorStop(1, o.c1);
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.32)';
+            ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.18, 0, Math.PI * 2); ctx.fill();
+          }
+          break;
+        }
+        case 'rip_wax': {
+          for (let i = 0; i < 4; i++) {
+            const x = cx + (rng() - 0.5) * 150;
+            const y = cy + (rng() - 0.5) * 90;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rng() * 2);
+            ctx.fillStyle = i % 2 === 0 ? o.c1 : o.c2;
+            ctx.beginPath(); ctx.moveTo(-42, -16); ctx.lineTo(28, -32); ctx.lineTo(48, 12); ctx.lineTo(-26, 36); ctx.closePath(); ctx.fill();
+            ctx.restore();
+          }
+          break;
+        }
+      }
+
+      applyCameraNoiseAndVignette(ctx, w, h, rng, isRip);
+      return canvas.toDataURL('image/jpeg', 0.86);
+    }
+
+    /* ==========================================================================
+       STATE & RENDERING
+       ========================================================================== */
+
+    let isRipMode = false;
+    let activeCategory = 'Alle';
+    let cartCount = 0;
+    let currentModalItem = null;
+    const imageCache = new Map();
+
+    function getAssetUrl(item, isRip) {
+      if (!imageCache.has(item.id)) {
+        imageCache.set(item.id, renderAssetImage(item, isRip));
+      }
+      return imageCache.get(item.id);
+    }
+
+    // Elemente
+    const appShell = document.getElementById('app-shell');
+    const candyHeader = document.getElementById('candy-header');
+    const ripHeader = document.getElementById('rip-header');
+    const candySection = document.getElementById('candy-section');
+    const ripSection = document.getElementById('rip-section');
+    const candyFilters = document.getElementById('candy-filters');
+    const candyGrid = document.getElementById('candy-grid');
+    const candyVisibleCount = document.getElementById('candy-visible-count');
+    const ripGrid = document.getElementById('rip-grid');
+    const cartCountEl = document.getElementById('cart-count');
+    const cartBtn = document.getElementById('cart-btn');
+    const toastEl = document.getElementById('toast');
+
+    const secretForm = document.getElementById('secret-form');
+    const secretInput = document.getElementById('secret-input');
+    const secretError = document.getElementById('secret-error');
+    const backToCandyBtn = document.getElementById('back-to-candy-btn');
+
+    const modal = document.getElementById('detail-modal');
+    const modalBackdrop = document.getElementById('modal-backdrop');
+    const modalClose = document.getElementById('modal-close');
+    const modalImage = document.getElementById('modal-image');
+    const modalBadge = document.getElementById('modal-badge');
+    const modalCategory = document.getElementById('modal-category');
+    const modalTitle = document.getElementById('modal-title');
+    const modalMeta = document.getElementById('modal-meta');
+    const modalDesc = document.getElementById('modal-desc');
+    const modalDetailsExtra = document.getElementById('modal-details-extra');
+    const modalActionArea = document.getElementById('modal-action-area');
+    const addToCartBtn = document.getElementById('add-to-cart-btn');
+    const cartFeedback = document.getElementById('cart-feedback');
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('opacity-0');
+      setTimeout(() => toastEl.classList.add('opacity-0'), 2400);
+    }
+
+    function renderFilters() {
+      candyFilters.innerHTML = '';
+      CATEGORIES.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = cat;
+        const active = cat === activeCategory;
+        btn.className = active
+          ? 'px-3.5 py-1.5 rounded text-xs font-medium bg-[#9e1b24] text-white border border-[#9e1b24] transition-colors'
+          : 'px-3.5 py-1.5 rounded text-xs font-medium bg-[#141414] text-neutral-400 hover:text-white border border-[#242424] hover:border-[#444] transition-colors';
+        btn.addEventListener('click', () => {
+          activeCategory = cat;
+          renderFilters();
+          renderCandyGrid();
+        });
+        candyFilters.appendChild(btn);
+      });
+    }
+
+    function renderCandyGrid() {
+      const list = activeCategory === 'Alle'
+        ? CANDY_PRODUCTS
+        : CANDY_PRODUCTS.filter(p => p.category === activeCategory);
+
+      candyVisibleCount.textContent = list.length;
+      candyGrid.innerHTML = '';
+
+      list.forEach(item => {
+        const card = document.createElement('article');
+        card.className = 'product-card cursor-pointer rounded-lg overflow-hidden bg-[#141414] border border-[#222222] hover:border-[#9e1b24]/70 flex flex-col';
+        card.innerHTML = `
+          <div class="photo-frame aspect-[4/3] w-full">
+            <img src="${getAssetUrl(item, false)}" alt="${item.name}" loading="lazy" class="w-full h-full object-cover" />
+          </div>
+          <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+            <div>
+              <p class="text-[10px] uppercase tracking-[0.16em] text-neutral-500 mb-1">${item.category}</p>
+              <h3 class="text-sm font-medium text-neutral-100 leading-snug">${item.name}</h3>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-[#202020]">
+              <span class="text-sm font-semibold text-white">${item.price}</span>
+              <span class="text-[11px] text-neutral-500">${item.weight}</span>
+            </div>
+          </div>
+        `;
+        card.addEventListener('click', () => openModal(item, false));
+        candyGrid.appendChild(card);
+      });
+    }
+
+    function renderRipGrid() {
+      ripGrid.innerHTML = '';
+      RIP_PROPS.forEach(item => {
+        const card = document.createElement('article');
+        card.className = 'product-card cursor-pointer rounded overflow-hidden bg-[#0f0a0b] border border-[#2d1114] hover:border-[#b3121e] flex flex-col';
+        card.innerHTML = `
+          <div class="photo-frame aspect-[4/3] w-full border-b border-[#240d10]">
+            <img src="${getAssetUrl(item, true)}" alt="${item.name}" loading="lazy" class="w-full h-full object-cover" />
+            <span class="absolute top-2 left-2 px-1.5 py-0.5 text-[9px] font-mono bg-black/80 border border-[#5e181e] text-[#dc1e2c]">${item.serial}</span>
+          </div>
+          <div class="p-4 flex-1 flex flex-col justify-between gap-2">
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-[#9c4c53] mb-1">${item.scene}</p>
+              <h3 class="text-sm font-semibold text-[#ebd8da]">${item.name}</h3>
+            </div>
+            <p class="text-[11px] text-[#8a6568] pt-2 border-t border-[#1f0e10]">Requisit // Kein Verkauf</p>
+          </div>
+        `;
+        card.addEventListener('click', () => openModal(item, true));
+        ripGrid.appendChild(card);
+      });
+    }
+
+    function openModal(item, rip) {
+      currentModalItem = item;
+      modalImage.src = getAssetUrl(item, rip);
+      modalImage.alt = item.name;
+      cartFeedback.classList.add('opacity-0');
+
+      const modalBox = document.getElementById('modal-box');
+      if (rip) {
+        modalBox.className = 'modal-animate relative w-full max-w-2xl bg-[#0b0708] border border-[#4a181d] rounded overflow-hidden shadow-2xl flex flex-col sm:flex-row max-h-[90vh] font-mono';
+        modalBadge.textContent = item.serial;
+        modalBadge.classList.remove('hidden');
+        modalCategory.textContent = `SZENE: ${item.scene}`;
+        modalCategory.className = 'text-[11px] uppercase tracking-[0.16em] text-[#dc1e2c] font-semibold mb-1';
+        modalTitle.textContent = item.name;
+        modalMeta.innerHTML = `<span class="text-[#a87579]">Status: Filmrequisite (Attrappe)</span>`;
+        modalDesc.textContent = item.desc;
+        modalDetailsExtra.innerHTML = `
+          <div><span class="text-[#c79a9e] font-medium">Material / Beschaffenheit:</span> ${item.material}</div>
+          <div><span class="text-[#c79a9e] font-medium">Hinweis:</span> Frei erfundenes Requisit für das Projekt „CANDY / R.I.P.“. Keine Bestellfunktion.</div>
+        `;
+        modalActionArea.classList.add('hidden');
+      } else {
+        modalBox.className = 'modal-animate relative w-full max-w-2xl bg-[#111111] border border-[#262626] rounded-lg overflow-hidden shadow-2xl flex flex-col sm:flex-row max-h-[90vh]';
+        modalBadge.classList.add('hidden');
+        modalCategory.textContent = item.category;
+        modalCategory.className = 'text-[11px] uppercase tracking-[0.18em] text-[#cc1f2b] font-medium mb-1';
+        modalTitle.textContent = item.name;
+        modalMeta.innerHTML = `
+          <span class="text-white font-semibold text-sm">${item.price}</span>
+          <span class="text-neutral-600">•</span>
+          <span>${item.weight}</span>
+        `;
+        modalDesc.textContent = item.desc;
+        modalDetailsExtra.innerHTML = `
+          <div><span class="text-neutral-300 font-medium">Zutaten:</span> ${item.ingredients}</div>
+          <div><span class="text-neutral-300 font-medium">Herkunft:</span> ${item.origin}</div>
+        `;
+        modalActionArea.classList.remove('hidden');
+      }
+
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    // Modus-Wechsel mit Glitch-Effekt
+    function switchMode(toRip) {
+      appShell.classList.remove('glitch-active');
+      void appShell.offsetWidth; // Reflow für Animation-Reset
+      appShell.classList.add('glitch-active');
+
+      setTimeout(() => {
+        isRipMode = toRip;
+        closeModal();
+        if (toRip) {
+          document.body.classList.add('rip-mode');
+          document.title = 'R.I.P. // ARCHIV 404';
+          candyHeader.classList.add('hidden');
+          candySection.classList.add('hidden');
+          ripHeader.classList.remove('hidden');
+          ripSection.classList.remove('hidden');
+          renderRipGrid();
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        } else {
+          document.body.classList.remove('rip-mode');
+          document.title = 'CANDY — Handgemachte Süßwaren';
+          ripHeader.classList.add('hidden');
+          ripSection.classList.add('hidden');
+          candyHeader.classList.remove('hidden');
+          candySection.classList.remove('hidden');
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+      }, 160);
+    }
+
+    // Events
+    modalClose.addEventListener('click', closeModal);
+    modalBackdrop.addEventListener('click', closeModal);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+    });
+
+    addToCartBtn.addEventListener('click', () => {
+      cartCount += 1;
+      cartCountEl.textContent = cartCount;
+      cartFeedback.textContent = `„${currentModalItem.name}“ wurde der Demo-Tüte hinzugefügt.`;
+      cartFeedback.classList.remove('opacity-0');
+    });
+
+    cartBtn.addEventListener('click', () => {
+      showToast(`Demo-Tüte: ${cartCount} Artikel (keine echte Kaufabwicklung).`);
+    });
+
+    secretForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = secretInput.value;
+      if (val === 'RIP404') {
+        secretError.classList.add('opacity-0');
+        secretInput.value = '';
+        switchMode(true);
+      } else {
+        secretError.classList.remove('opacity-0');
+        setTimeout(() => secretError.classList.add('opacity-0'), 2200);
+      }
+    });
+
+    backToCandyBtn.addEventListener('click', () => switchMode(false));
+
+    // Initialisierung
+    renderFilters();
+    renderCandyGrid();
+  </script>
+</body>
+</html>
